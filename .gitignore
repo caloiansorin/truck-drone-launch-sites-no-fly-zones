@@ -6,3 +6,4 @@ data/bacau_neamt_drive.graphml
 data/osm/*.pbf
 data/osm/*.osm
 .DS_Store
+data/externe/

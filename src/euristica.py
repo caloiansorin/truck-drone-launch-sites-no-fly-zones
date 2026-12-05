@@ -181,6 +181,8 @@ class Euristica:
             for j in range(i, L):
                 if j > i and acoperit[j - 1]:
                     break
+                if j == i and i > 0 and acoperit[i - 1]:
+                    continue
                 if pre[j] - pre[min(i + 1, j)] > self.E:
                     break
                 vechi = pre[j] - pre[i]

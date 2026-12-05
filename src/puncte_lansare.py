@@ -1,4 +1,5 @@
 import json
+from functools import lru_cache
 import subprocess
 from pathlib import Path
 
@@ -50,6 +51,7 @@ def judete():
     return gpd.read_file(OSM / "bacau_neamt.geojson").to_crs(CRS_M).union_all()
 
 
+@lru_cache(maxsize=1)
 def zone_construite():
     geom = [g for _, g in _osmium(["wr/landuse=residential"], "rezidential", "polygon")]
     z = gpd.GeoSeries(geom, crs=4326).to_crs(CRS_M).buffer(0).buffer(BUFFER_CONSTRUIT_M)

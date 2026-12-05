@@ -57,6 +57,20 @@ class ReteaRealista:
     n_rutiere: int
     poz: dict
     puncte: pd.DataFrame
+    L: csr_matrix = None
+
+    def km_drum(self, u, v, _cache={}):
+        if u == v:
+            return 0.0
+        if u not in _cache:
+            _cache.clear() if len(_cache) > 400 else None
+            _cache[u] = dijkstra(self.A, directed=True, indices=u, return_predecessors=True)[1]
+        pred, km, x = _cache[u], 0.0, v
+        while x != u:
+            p = pred[x]
+            km += self.L[p, x]
+            x = p
+        return km
 
     def timpi(self, surse, tinte=None):
         T = dijkstra(self.A, directed=True, indices=list(surse))
@@ -80,11 +94,12 @@ def construieste_retea():
                          (G.nodes[u]["y"] + G.nodes[v]["y"]) / 2) for u, v, d in muchii]
     construit = gpd.GeoSeries(mij, crs=4326).to_crs(CRS_M).within(zone_construite()).to_numpy()
 
-    timp = {}
+    timp, lung = {}, {}
     for (u, v, d), ic in zip(muchii, construit):
         t = d["length"] / 1000.0 / viteza_arc(d, ic) * 60.0
         k = (poz[u], poz[v])
-        timp[k] = min(timp.get(k, np.inf), t)
+        if t < timp.get(k, np.inf):
+            timp[k], lung[k] = t, d["length"] / 1000.0
 
     P = pd.read_csv(PUNCTE)
     idx = []
@@ -98,20 +113,24 @@ def construieste_retea():
             u, v = poz[int(r.u)], poz[int(r.v)]
             f = r.offset_m / r.lungime_arc_m
             if (u, v) in timp:
-                t = timp[(u, v)]
+                t, ln = timp[(u, v)], lung[(u, v)]
                 timp[(u, p)], timp[(p, v)] = f * t, (1 - f) * t
+                lung[(u, p)], lung[(p, v)] = f * ln, (1 - f) * ln
             if (v, u) in timp:
-                t = timp[(v, u)]
+                t, ln = timp[(v, u)], lung[(v, u)]
                 timp[(v, p)], timp[(p, u)] = (1 - f) * t, f * t
+                lung[(v, p)], lung[(p, u)] = (1 - f) * ln, f * ln
         else:
             q = poz[int(r.nod_osm)]
             t = r.dist_atasare_m / 1000.0 * OCOLIRE_ACCES / VITEZA_ACCES * 60.0
             timp[(q, p)] = timp[(p, q)] = t
+            lung[(q, p)] = lung[(p, q)] = r.dist_atasare_m / 1000.0 * OCOLIRE_ACCES
     P = P.assign(idx=idx)
     N = len(lat)
     (rand, col), val = zip(*timp.keys()), list(timp.values())
     A = csr_matrix((val, (rand, col)), shape=(N, N))
-    return ReteaRealista(A, np.array(lat), np.array(lon), n0, poz, P)
+    L = csr_matrix(([lung[k] for k in timp], (rand, col)), shape=(N, N))
+    return ReteaRealista(A, np.array(lat), np.array(lon), n0, poz, P, L)
 
 
 def main():

@@ -52,11 +52,14 @@ def clienti_mdpi():
     return pd.concat([dep, df[~df.is_depot]], ignore_index=True)
 
 
-def construieste(n=None, seed=0, raza_km=None, centrale=False, seed_cerere=None):
+def construieste(n=None, seed=0, raza_km=None, centrale=False, seed_cerere=None, zona_km=3.0,
+                 raze_cat=None, eticheta_zone=None):
     from zone_restrictie import Restrictii
 
-    nume = f"MDPI-{'all' if n is None else f'n{n}-s{seed}'}" + ("-centrale" if centrale else "")
-    Rz = Restrictii(centrale=centrale)
+    nume = f"MDPI-{'all' if n is None else f'n{n}-s{seed}'}" + ("-centrale" if centrale else "") \
+        + ("" if zona_km == 3.0 and not raze_cat else f"-{eticheta_zone or f'z{zona_km:g}'}")
+    assert not raze_cat or eticheta_zone, "raze_cat cere o eticheta pentru cache"
+    Rz = Restrictii(raza_km=zona_km, centrale=centrale, raze_cat=raze_cat)
     cale = CACHE / f"{nume}.npz"
     df = clienti_mdpi()
     if n is not None:
@@ -101,7 +104,7 @@ def construieste(n=None, seed=0, raza_km=None, centrale=False, seed_cerere=None)
         cerere = np.round(np.random.default_rng(seed_cerere).uniform(0.0, 5.0, nn), 2)
     return Instanta(nume, nn, df.node_id.tolist(), df.name.tolist(),
                     cerere, lat, lon, sursa, ~in_zona, T, Dkm, zbor_ok,
-                    dict(raza_km=raza_km, centrale=centrale, idx_graf=np.asarray(idx_graf)))
+                    dict(raza_km=raza_km, centrale=centrale, zona_km=zona_km, idx_graf=np.asarray(idx_graf)))
 
 
 if __name__ == "__main__":

@@ -47,20 +47,27 @@ def elemente_risc(centrale=None):
     gdf = gpd.GeoDataFrame(rand, crs=4326).to_crs(CRS_M)
     gdf = gdf[gdf.intersects(judete())]
     gdf = gdf.assign(_wkb=gdf.geometry.normalize().to_wkb()).drop_duplicates("_wkb")
-    return gdf.drop(columns="_wkb")
+    gdf = gdf.assign(_lin=gdf.geometry.geom_type == "LineString").sort_values("_lin")
+    gdf = gdf.drop_duplicates("osm").sort_index()
+    return gdf.drop(columns=["_wkb", "_lin"])
 
 
-def zone(raza_km=RAZA_KM, centrale=None):
+def zone(raza_km=RAZA_KM, centrale=None, raze_cat=None):
     E = elemente_risc(centrale)
-    Z = E.assign(geometry=E.geometry.buffer(raza_km * 1000.0))
+    r = E.categorie.map(lambda c: (raze_cat or {}).get(c, raza_km))
+    E, r = E[r >= 0], r[r >= 0]
+    Z = E.assign(geometry=E.geometry.buffer(r.to_numpy() * 1000.0))
     return E, Z
 
 
 class Restrictii:
 
-    def __init__(self, raza_km=RAZA_KM, centrale=None):
-        _, Z = zone(raza_km, centrale)
-        self.uniune = shapely.unary_union(Z.geometry.values)
+    def __init__(self, raza_km=RAZA_KM, centrale=None, raze_cat=None):
+        if raza_km <= 0 and not raze_cat:
+            self.uniune = shapely.GeometryCollection()
+        else:
+            _, Z = zone(raza_km, centrale, raze_cat)
+            self.uniune = shapely.unary_union(Z.geometry.values)
         shapely.prepare(self.uniune)
         self._crs = gpd.GeoSeries([], crs=4326).crs
 
